@@ -2,9 +2,7 @@
 
 IDMP Frontend 是医疗质量指标数据管理平台的 Web 前端，用于数据资产配置、因子与指标生命周期管理、场景配置、计算任务跟踪、指标分析和结果下钻。
 
-项目基于 Vue 3 和 Vite，当前集成版本提供连接真实后端的业务前端。核心流程已有页面、接口和部分真实环境验收记录；完整权限治理、部分业务场景及生产部署仍需逐项验收。
-
-业务页面统一读取真实接口，接口失败时显示错误和重试入口，空结果按空状态展示。已取消指标、因子目录和指标详情的演示兜底，以及看板和下钻的演示入口；`dashboardDemo=1`、`VITE_DASHBOARD_PREVIEW_MODE` 不再启用模拟业务数据。后端保存的旧 `MOCK` 看板只提示重新配置，进入编辑时在本次编辑中清空演示组件，需添加真实指标组件后保存、发布。测试所需的历史演示数据保留在 `test/fixtures/frontend/`，不参与业务构建。
+此目录包含前端开发、自动化测试和静态站点构建所需的代码。要完成业务联调，还需准备与当前前端兼容的后端、授权账号及对应的业务数据。
 
 ## 技术栈
 
@@ -12,26 +10,42 @@ IDMP Frontend 是医疗质量指标数据管理平台的 Web 前端，用于数�
 - Vue Router 4.6
 - Element Plus 2.13
 - ECharts 5.6
+- GridStack 13.2
 - Vite 6.4
-- pnpm
+- pnpm 11.17.0
 - JavaScript 与 Vue 单文件组件
+
+## 远程仓库
+
+主线仓库的远程名为 `origin`。本地 `main` 跟踪 `origin/main`。从本目录执行以下命令可查看远程地址与跟踪关系。
+
+```powershell
+git remote get-url origin
+git branch -vv
+```
+
+首次获取源码时，使用项目维护方提供的仓库地址替换占位值，在准备存放项目的父目录执行克隆。
+
+```powershell
+$repoUrl = '<repository-url>'
+git clone --branch main $repoUrl IDMP-Frontend
+```
+
+在已有克隆中同步主线前，先用 `git status --short` 检查工作区，再执行 `git switch main` 和 `git pull --ff-only`。Git 远程地址用于获取源码，SCP 目标由站点部署配置提供。
 
 ## 快速开始
 
-要求：使用项目声明的 pnpm 版本，并准备兼容当前 Vite 版本的 Node.js 环境。
+在本目录执行以下命令。Node.js 24 和 pnpm 11.17.0 与当前的 CI 配置一致。命令会保留已有的 `.env.local`。
 
 ```powershell
-pnpm install
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-开发服务启动后访问：
+开发服务默认监听 `http://localhost:5173/`。
 
-```text
-http://localhost:5173
-```
-
-常用命令：
+## 测试与构建
 
 ```powershell
 # 运行 Node 自动化测试
@@ -48,21 +62,23 @@ pnpm run build:prod
 pnpm preview
 ```
 
+浏览器用例需要 Chrome，可用 `CHROME_PATH` 指定可执行文件。运行面向真实后端的脚本前，按脚本说明核对目标环境、所需权限和数据写入行为。
+
 ## API 配置
 
-前端默认使用同源 API 前缀：
-
-```text
-/api/v1
-```
-
-如需覆盖，可在本地环境文件中配置 `VITE_API_BASE_URL`。仓库中只应保存不含真实地址的示例：
+本地配置从 [.env.example](./.env.example) 开始。以下配置使用同源 API，开发代理地址由开发者按需填写。
 
 ```dotenv
 VITE_API_BASE_URL=/api/v1
+VITE_API_PROXY_TARGET=
+VITE_PUBLIC_BASE=/
 ```
 
-推荐由网关或反向代理将 `/api/v1` 转发到后端服务。不要把内网 IP、正式域名、端口、账号、令牌或 Cookie 写入源码、README、提交记录和构建产物。
+| 变量 | 用途 |
+| --- | --- |
+| `VITE_API_BASE_URL` | 浏览器请求的 API 前缀，默认 `/api/v1` |
+| `VITE_API_PROXY_TARGET` | Vite 开发服务器的代理目标，填写获准访问的后端源地址。代理规则匹配 `/api/v1`，生产站点由 Web 服务转发 |
+| `VITE_PUBLIC_BASE` | 前端资源和路由的公开基路径，默认 `/`。部署到子路径时在构建前设置 |
 
 ### 看板接口与存量配置
 
@@ -106,6 +122,7 @@ VITE_API_BASE_URL=/api/v1
 - 指标目录、筛选、表格与卡片视图。
 - 指标、指标版本及公式生命周期。
 - 公式编译、试算、发布和正式计算入口。
+- SQL 指标导入、指标映射以及指标版本关联政策文件。
 - 下钻能力预检、路径和最大层级配置。
 - 删除影响检查、软删除、回收站和恢复。
 - 指标目录和详情中的已发布场景引用统计。
@@ -116,6 +133,9 @@ VITE_API_BASE_URL=/api/v1
 - `/indicator/edit/:id?`
 - `/indicator/view/:id`
 - `/indicator/recycle-bin`
+- `/indicator/import/sql`
+- `/mapping`
+- `/policies`
 
 ### 场景管理
 
@@ -141,6 +161,7 @@ VITE_API_BASE_URL=/api/v1
 
 - `/calc`
 - `/dashboard`
+- `/dashboard/manage`
 - `/analysis`
 - `/analysis/drill`
 
@@ -157,6 +178,8 @@ VITE_API_BASE_URL=/api/v1
 主要入口：
 
 - `/system`
+- `/auto-login`
+- `/medical-dashboard`
 
 ### 预警中心
 
@@ -188,7 +211,8 @@ VITE_API_BASE_URL=/api/v1
 src/
 ├─ idmp/
 │  ├─ api/          API 请求、业务模块和数据适配器
-│  ├─ auth/         会话状态与恢复
+│  ├─ auth/         登录、会话恢复与权限
+│  ├─ charts/       图表主题及展示辅助
 │  ├─ components/   通用业务组件
 │  ├─ features/     分析、看板和数据资产能力
 │  ├─ layout/       应用布局与导航
@@ -198,7 +222,10 @@ src/
 ├─ router/          路由定义
 ├─ App.vue
 └─ main.js
-test/               Node 自动化测试与契约样例
+public/             静态资源
+test/               单元、组件与浏览器测试
+docs/               设计、操作与验收资料
+tools/              本地联调辅助工具
 ```
 
 ## 安全与脱敏要求
@@ -227,24 +254,75 @@ test/               Node 自动化测试与契约样例
 
 ## 构建与部署原则
 
-1. 在受控 CI 或构建环境执行测试和生产构建。
-2. 将完整 `dist` 作为同一版本制品发布，不要混用不同构建生成的哈希资源。
-3. 使用环境配置或网关提供后端地址，不在前端制品中固化真实服务地址。
-4. 部署前核对前端提交、后端版本、数据库迁移和配置清单。
-5. 正式环境确认真实接口及空数据、错误、重试状态，并完成权限、安全和审计验收。
+在受控环境执行测试和生产构建，整套交付同一次构建生成的静态资源。部署前核对前端提交、后端版本、数据库迁移和运行配置。公开访问路径由 `VITE_PUBLIC_BASE` 决定，后端地址由网关或 Web 服务提供。
+
+### 前端打包交付
+
+工作区 `releases/frontend/` 中有两种现成格式。
+
+| 形式 | 包内结构和配套文件 |
+| --- | --- |
+| 静态制品 ZIP | 参考 `releases/frontend/2026-11-11/`。ZIP 根目录直接包含 `index.html`、`assets/` 和 `dashboard-backgrounds/`。同名 `.sha256` 保存校验和，`.build-info.json` 记录构建信息 |
+| 完整前端交付 ZIP | 参考 `releases/frontend/2026-11-13/`。ZIP 含版本目录，其下的 `frontend/web/` 存放静态文件，`frontend/nginx/` 存放服务器示例配置，`frontend/README.md` 记录部署说明 |
+
+整套系统交付包位于工作区 `releases/full/`，其中还可能包含后端和数据库备份，按对应版本的交付说明处理。只发布前端页面时使用静态制品或完整前端交付包里的 Web 文件。
+
+以下 PowerShell 示例在主线前端目录执行，生成静态制品 ZIP 和两个配套文件。根路径部署使用 `/`，子路径部署时在构建前将 `VITE_PUBLIC_BASE` 改成浏览器访问的路径，例如 `/idmp/`。
+
+```powershell
+$env:VITE_PUBLIC_BASE = '/'
+$env:VITE_API_BASE_URL = '/api/v1'
+
+pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { throw '依赖安装失败' }
+pnpm test
+if ($LASTEXITCODE -ne 0) { throw '前端测试失败' }
+pnpm run build:prod
+if ($LASTEXITCODE -ne 0) { throw '生产构建失败' }
+
+$commit = (git rev-parse --short HEAD).Trim()
+$dirty = @(git status --porcelain).Count -gt 0
+$releaseName = "idmp-frontend-$(Get-Date -Format yyyyMMdd)-$commit"
+if ($dirty) { $releaseName += '-dirty' }
+$output = Join-Path (Get-Location).Path ".tmp\release-packages\$releaseName"
+New-Item -ItemType Directory -Path $output -Force | Out-Null
+$zipName = "$releaseName.zip"
+$zip = Join-Path $output $zipName
+
+Compress-Archive -Path .\dist\* -DestinationPath $zip -ErrorAction Stop
+$digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+[IO.File]::WriteAllText((Join-Path $output "$releaseName.sha256"), "$digest  $zipName`n")
+
+[ordered]@{
+  commit     = $commit
+  dirty      = $dirty
+  publicBase = $env:VITE_PUBLIC_BASE
+  apiBase    = $env:VITE_API_BASE_URL
+  zip        = $zipName
+  bytes      = (Get-Item -LiteralPath $zip).Length
+  sha256     = $digest
+  build      = 'pnpm run build:prod'
+  tests      = 'pnpm test'
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output "$releaseName.build-info.json") -Encoding utf8
+```
+
+交付时将三个同名文件一同保存到工作区 `releases/frontend/` 的对应日期目录。接收后用 `Get-FileHash -Algorithm SHA256` 计算 ZIP 的摘要，与 `.sha256` 第一列核对。需要完整前端交付包时，将同一批 `dist/` 文件放入 `frontend/web/`，再附上脱密的 Nginx 示例配置和本次部署说明。
 
 ### 静态站点部署
 
-`pnpm build:prod` 后必须将**同一次构建生成的整个 `dist` 目录**上传到 Web 根目录，不能只替换 `index.html` 或单个 `assets/*.js` 文件。构建文件名含内容哈希，混用新旧文件会使入口脚本返回 404，表现为浏览器白屏。
+在主线前端目录运行 `pnpm run build:prod`。构建成功后，在 PowerShell 中执行以下命令。将占位值替换为本次部署使用的 SSH 账号、主机和服务器上的现有站点目录。
 
-若站点部署在子路径，构建前设置相应的公开路径；以下值均为占位符：
-
-```env
-VITE_PUBLIC_BASE=/<public-path>/
-VITE_API_BASE_URL=/api/v1
+```powershell
+$deployUser = '<ssh-user>'
+$deployHost = '<ssh-host>'
+$webRoot = '<remote-web-root>/'
+scp -r .\dist\* "${deployUser}@${deployHost}:$webRoot"
+if ($LASTEXITCODE -ne 0) { throw '前端文件上传失败' }
 ```
 
-Nginx 需将前端路由回退到同一构建目录的 `index.html`，并代理后端接口。下列 `<...>` 必须替换为受控部署配置；站点部署在根路径时，应相应调整 `location` 和构建基路径：
+`dist\*` 上传的是 `dist/` 里面的文件。上传完成后，远程站点目录应直接包含 `index.html`、`assets/` 等静态资源。通过 ZIP 交付时，将 ZIP 根目录或 `frontend/web/` 下的内容部署到同一层级。直接 SCP 属于原地覆盖，上传期间入口文件和资源可能处于不同版本，适合在维护窗口执行。若站点采用版本目录切换，先上传到新目录并验证，再由部署方切换站点指向。
+
+Nginx 需将应用路由回退到站点的 `index.html`，并代理后端接口。下面是子路径部署示例，按实际站点配置替换占位值。根路径站点对应的 `VITE_PUBLIC_BASE` 为 `/`。
 
 ```nginx
 location /<public-path>/ {
@@ -257,9 +335,8 @@ location /api/v1/ {
 }
 ```
 
+发布后打开站点并刷新一个应用内部路由，确认页面、哈希静态资源和 `/api/v1` 均可访问，再验证登录、看板列表和正式结果查询。
+
 ## 许可证
 
-本项目许可证见 [LICENSE](./LICENSE)。
-
-代码整理在 `refactor/frontend-consolidation` 分支推进，基于 `main` 合并最新业务分支。`dist/` 为本地构建输出，不纳入版本控制；发布时交付同一次构建的完整目录。
-`docs/frontend-consolidation-20261026.md` 记录本轮拆分、验证边界和后续收敛范围。
+前端许可证见 [LICENSE](./LICENSE)。

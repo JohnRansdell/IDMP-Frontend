@@ -1,8 +1,19 @@
+const INACTIVE_DASHBOARD_STATUSES = ['ARCHIVED', 'DELETED', 'DISABLED', 'UNPUBLISHED']
+
 // A saved working version is not evidence that a dashboard has been published.
 export function isPublishedDashboard(item = {}) {
   return item.origin === 'remote'
     && Boolean(String(item.currentPublishedVersionId ?? '').trim())
-    && !['ARCHIVED', 'DELETED', 'DISABLED', 'UNPUBLISHED'].includes(String(item.status || '').toUpperCase())
+    && !INACTIVE_DASHBOARD_STATUSES.includes(String(item.status || '').toUpperCase())
+}
+
+export function matchesDashboardPublicationFilter(item, publication) {
+  if (publication === 'published') return isPublishedDashboard(item)
+  if (publication === 'draft') {
+    return !isPublishedDashboard(item)
+      && !INACTIVE_DASHBOARD_STATUSES.includes(String(item.status || '').toUpperCase())
+  }
+  return true
 }
 
 export function dashboardPublicationState(item = {}) {

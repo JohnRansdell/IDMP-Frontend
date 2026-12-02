@@ -46,11 +46,12 @@ function fixture() {
   window.__calls = []
   window.__deletedBoards = []
   window.__failDelete = false
-  if (window.__mode === 'publication') localStorage.setItem('idmp:dashboard-catalog:v1', JSON.stringify([
+  if (window.__mode === 'publication') localStorage.setItem('idmp:user:1:idmp:dashboard-catalog:v1', JSON.stringify([
     { id: 'local-draft', name: '本地未发布看板', dashboardType: 'custom', scope: 'personal', updatedAt: '2026-10-26T00:00:00Z' }
   ]))
   window.fetch = async (input, options = {}) => {
-    const path = new URL(typeof input === 'string' ? input : input.url, location.href).pathname
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href)
+    const path = url.pathname
     if (!path.startsWith('/api/v1/')) return original(input, options)
     window.__calls.push({ path, method: options.method || 'GET' })
     const mode = window.__mode
@@ -124,6 +125,14 @@ function fixture() {
       data.version.publicationStatus = 'DRAFT'
       data.version.widgets[0].title = '未发布草稿组件'
       if (mode.includes('unpublished')) delete data.dashboard.currentPublishedVersionId
+    }
+    if (mode === 'publication' && path === '/api/v1/analysis/dashboards') {
+      const keyword = url.searchParams.get('keyword') || ''
+      const matches = data.filter(item => item.name.includes(keyword))
+      const page = Number(url.searchParams.get('page') || 1)
+      const requestedSize = Number(url.searchParams.get('size') || 9)
+      const size = requestedSize > 9 ? 2 : requestedSize
+      data = { records: matches.slice((page - 1) * size, page * size), total: matches.length, pageSize: size, pageNum: page }
     }
     return new Response(JSON.stringify(status === 200 ? { code: 'OK', data } : { code: 'SERVER_ERROR', message: '接口失败验证' }), { status, headers: { 'Content-Type': 'application/json' } })
   }
@@ -217,10 +226,27 @@ try {
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('.idmp-nav__subitem')].map(el=>el.textContent).sort()`), ['已上线待更新看板', '已上线看板'].sort())
   await until(() => evaluate(`[...document.querySelectorAll('.dashboard-card__publication .el-tag')].every(el=>getComputedStyle(el).transform==='none' && Number(getComputedStyle(el).opacity)===1)`), 'publication badges finish entering')
   await screenshot('dashboard-publication-status.png')
+  const cardNames = `[...document.querySelectorAll('.dashboard-card h2')].map(el => el.textContent).sort()`
+  for (const [option, names] of [
+    ['草稿（未发布）', ['本地未发布看板', '服务端未发布看板']],
+    ['已发布', ['已上线看板', '已上线待更新看板']]
+  ]) {
+    await evaluate(`document.querySelector('.dashboard-publication-filter .el-select__wrapper').click()`)
+    await until(() => evaluate(`[...document.querySelectorAll('.el-select-dropdown__item')].some(el => el.textContent.trim() === ${JSON.stringify(option)} && el.checkVisibility())`), `status option: ${option}`)
+    await evaluate(`[...document.querySelectorAll('.el-select-dropdown__item')].find(el => el.textContent.trim() === ${JSON.stringify(option)} && el.checkVisibility()).click()`)
+    await click('查询')
+    await until(async () => JSON.stringify(await evaluate(cardNames)) === JSON.stringify(names.sort()), `cards filtered by ${option}`)
+    assert.equal(await evaluate(`document.querySelector('.dashboard-count').textContent`), '共 2 个看板')
+  }
+  await evaluate(`(() => { const input = document.querySelector('.dashboard-search input'); input.value = '待更新'; input.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await click('查询')
+  await until(async () => JSON.stringify(await evaluate(cardNames)) === JSON.stringify(['已上线待更新看板']), 'keyword and status combined')
+  await click('重置')
+  await until(async () => (await evaluate(cardNames)).length === 4, 'keyword and status reset')
   await evaluate(`window.__publishedDraft=true; import('/src/idmp/layout/shellState.js').then(module=>module.notifyDashboardCatalogChanged())`)
   await until(() => evaluate(`document.querySelectorAll('.idmp-nav__subitem').length === 3`), 'publication event refreshes overview without page reload')
   assert.equal(await evaluate(`[...document.querySelectorAll('.idmp-nav__subitem')].some(el=>el.textContent==='本地未发布看板')`), false)
-  await evaluate(`localStorage.removeItem('idmp:dashboard-catalog:v1')`)
+  await evaluate(`localStorage.removeItem('idmp:user:1:idmp:dashboard-catalog:v1')`)
   await navigate('/dashboard?dashboardDemo=1&testState=empty', '暂无服务端看板')
   await click('前往看板管理')
   await until(() => evaluate(`document.body.innerText.includes('还没有看板')`), 'empty catalog management')
